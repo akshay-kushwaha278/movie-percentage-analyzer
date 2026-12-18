@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<title>Movie Percentage Analyzer</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#101522;color:#f4f6fb;font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif}
+.wrap{max-width:820px;margin:auto;padding:22px 16px 42px}.head{text-align:center;margin:8px 0 22px}
+h1{font-size:clamp(25px,6vw,36px);margin:0 0 7px}.sub,.muted{color:#b5bfd2;line-height:1.6}
+.search{display:flex;gap:9px;margin:20px 0}.search input{min-width:0;flex:1;padding:14px;border:1px solid #3a4560;border-radius:13px;background:#1b2436;color:white;font-size:16px}
+button{border:0;border-radius:12px;background:#f1b84b;color:#211806;font-weight:750;font-size:15px;padding:13px 17px;cursor:pointer}
+input[type=text],input[type=url],input[type=file]{width:100%;padding:13px;border:1px solid #3a4560;border-radius:12px;background:#1b2436;color:white;font-size:15px}
+.card{background:#1b2436;border:1px solid #34405a;border-radius:18px;padding:16px;margin-top:16px}.hidden{display:none}
+.candidates{display:grid;gap:8px}.candidate{width:100%;text-align:left;background:#26334b;color:#f4f6fb;border:1px solid #40506d}
+.movie{display:grid;grid-template-columns:minmax(100px,150px) 1fr;gap:16px;align-items:start}
+.poster{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:#26334b}
+.placeholder{display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;color:#b5bfd2}
+.meta{line-height:1.8;color:#c3ccdc}.status{display:inline-block;margin-top:10px;padding:6px 10px;border-radius:20px;background:#4b3717;color:#ffdc91;font-size:12px;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #35415a;padding:11px 0}.row:last-child{border:0}
+.note{background:#252f43;border-radius:12px;padding:13px;color:#d6deed;font-size:14px;line-height:1.65}
+a{color:#ffd27b}.small{font-size:12px;color:#9eabc0}.loader{color:#f1c46a;padding:10px 0}.error{color:#ffb4ab}
+.field{display:grid;gap:8px;margin:13px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+hr{border:0;border-top:1px solid #35415a;margin:17px 0}
+@media(max-width:440px){.movie{grid-template-columns:100px 1fr;gap:12px}.search button{padding:12px}.card{padding:14px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="head"><h1>🎬 Movie Percentage Analyzer</h1><div class="sub">फिल्म की जानकारी और दृश्य-समय आधारित विश्लेषण</div></header>
+
+<form class="search" id="searchForm">
+<input id="q" aria-label="मूवी का नाम" placeholder="मूवी का नाम लिखें — जैसे Agent 2023" autocomplete="off" required>
+<button type="submit">सर्च</button>
+</form>
+<div id="message" class="muted" aria-live="polite">किसी फिल्म का नाम लिखकर सर्च करें। बेहतर परिणाम के लिए भाषा या रिलीज वर्ष भी लिखें।</div>
+
+<section id="candidateCard" class="card hidden"><h3>सही फिल्म चुनें</h3><div id="candidates" class="candidates"></div></section>
+<section id="result" class="card hidden" aria-live="polite"></section>
+
+<section class="card">
+<b>प्रतिशत की सटीकता के बारे में</b>
+<p class="muted">एक्शन, फाइटिंग, ड्रामा, रोमांस और कॉमेडी का सही प्रतिशत निकालने के लिए पूरी फिल्म के दृश्यों का समय मापना और उन्हें श्रेणियों में वर्गीकृत करना जरूरी है। केवल फिल्म के नाम या सामान्य इंटरनेट जानकारी से वास्तविक दृश्य-समय प्रतिशत प्रमाणित नहीं किया जा सकता। इसलिए यह वेबसाइट बिना सत्यापित डेटा के मनगढ़ंत प्रतिशत नहीं दिखाएगी।</p>
+<div class="row"><span>एक्शन</span><b>सत्यापित डेटा उपलब्ध होने पर</b></div>
+<div class="row"><span>फाइटिंग</span><b>सत्यापित डेटा उपलब्ध होने पर</b></div>
+<div class="row"><span>ड्रामा</span><b>सत्यापित डेटा उपलब्ध होने पर</b></div>
+<div class="row"><span>रोमांस</span><b>सत्यापित डेटा उपलब्ध होने पर</b></div>
+<div class="row"><span>कॉमेडी</span><b>सत्यापित डेटा उपलब्ध होने पर</b></div>
+</section>
+<footer>Movie Percentage Analyzer · फिल्म की जानकारी Wikidata से प्राप्त हो सकती है · प्रतिशत केवल पूर्ण और सत्यापित दृश्य-समय विश्लेषण के बाद दिखेंगे।</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const api='https://www.wikidata.org/w/api.php';
+function claim(e,p){return e?.claims?.[p]?.[0]?.mainsnak?.datavalue?.value??null}
+function entityId(v){return typeof v==='object'&&v?.id?v.id:null}
+function durationText(v){if(!v?.amount)return 'उपलब्ध नहीं';const n=Number(v.amount);if(!Number.isFinite(n))return 'उपलब्ध नहीं';const mins=Math.round(n);return `${Math.floor(mins/60)} घंटे ${mins%60} मिनट`}
+async function getLabels(ids){const uniq=[...new Set(ids.filter(Boolean))];if(!uniq.length)return {};const u=new URL(api);u.search=new URLSearchParams({action:'wbgetentities',ids:uniq.join('|'),props:'labels',languages:'hi|en',format:'json',origin:'*'});const j=await fetch(u).then(r=>r.json());const out={};for(const id of uniq){const l=j.entities?.[id]?.labels;out[id]=l?.hi?.value||l?.en?.value||id}return out}
+async function searchMovie(q){
+ $('message').textContent='फिल्म हिंदी और अंग्रेजी दोनों में खोजी जा रही है…';$('message').className='loader';$('result').classList.add('hidden');$('candidateCard').classList.add('hidden');
+ const simplified=q.replace(/\b(19|20)\d{2}\b/g,' ').replace(/\b(telugu|hindi|bhojpuri|tamil|kannada|malayalam|marathi|bengali|english)\b/gi,' ').replace(/\s+/g,' ').trim();
+ const queries=[...new Set([q,simplified].filter(Boolean))];const found=new Map();
+ for(const lang of ['en','hi']){for(const term of queries){const u=new URL(api);u.search=new URLSearchParams({action:'wbsearchentities',search:term,language:lang,uselang:lang,type:'item',limit:'10',format:'json',origin:'*'});const j=await fetch(u).then(r=>{if(!r.ok)throw Error('नेटवर्क से जवाब नहीं मिला');return r.json()});for(const item of (j.search||[])){const desc=(item.description||'').toLowerCase();const label=(item.label||'').toLowerCase();if(/film|movie|motion picture|feature film|cinema/i.test(desc)||/film|movie/i.test(label)){if(!found.has(item.id))found.set(item.id,item)}}}}
+ const items=[...found.values()];if(!items.length)throw Error('इस नाम से Wikidata में फिल्म नहीं मिली। केवल फिल्म का अंग्रेजी नाम लिखकर फिर खोजें।');
+ $('message').textContent='नीचे सही फिल्म चुनें। नाम, भाषा और रिलीज वर्ष देखकर मिलान करें।';$('message').className='muted';$('candidates').innerHTML='';
+ for(const item of items.slice(0,10)){const b=document.createElement('button');b.className='candidate';b.textContent=item.label+(item.description?' — '+item.description:'');b.onclick=()=>loadMovie(item.id,item.label);$('candidates').appendChild(b)}$('candidateCard').classList.remove('hidden')
+}
+async function loadMovie(id,label){
+ $('message').textContent='फिल्म की जानकारी लोड हो रही है…';$('message').className='loader';$('result').classList.add('hidden');
+ const u=new URL(api);u.search=new URLSearchParams({action:'wbgetentities',ids:id,props:'labels|descriptions|claims',languages:'hi|en',format:'json',origin:'*'});
+ const j=await fetch(u).then(r=>r.json());const e=j.entities?.[id];if(!e)throw Error('फिल्म का विवरण उपलब्ध नहीं है।');
+ const director=entityId(claim(e,'P57'));const cast=(e.claims?.P161||[]).slice(0,12).map(c=>entityId(c.mainsnak?.datavalue?.value)).filter(Boolean);
+ const names=await getLabels([director,...cast]);const title=e.labels?.hi?.value||e.labels?.en?.value||label;const desc=e.descriptions?.hi?.value||e.descriptions?.en?.value||'फिल्म';
+ const date=claim(e,'P577');const runtime=claim(e,'P2047');const imageName=claim(e,'P18');let poster='';
+ if(imageName)poster='https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(imageName)+'?width=500';
+ const yearDisplay=date?.time?(date.time.match(/[+-](\d{4,})-/)?.[1]||'उपलब्ध नहीं'):'उपलब्ध नहीं';
+ const castText=cast.length?cast.map(x=>names[x]||x).join(', '):'कलाकारों की सूची उपलब्ध नहीं';
+ const directorText=director?(names[director]||director):'उपलब्ध नहीं';
+ const img=poster?`<img class="poster" src="${poster}" alt="${escapeHtml(title)} पोस्टर" onerror="this.outerHTML='<div class=\\'poster placeholder\\'>पोस्टर उपलब्ध नहीं</div>'">`:`<div class="poster placeholder">पोस्टर उपलब्ध नहीं</div>`;
+ $('result').innerHTML=`<div class="movie">${img}<div><h2>${escapeHtml(title)}</h2><div class="meta">${escapeHtml(desc)}<br>रिलीज वर्ष: ${escapeHtml(yearDisplay)}<br>अवधि: ${escapeHtml(durationText(runtime))}<br>निर्देशक: ${escapeHtml(directorText)}<br>मुख्य कलाकार: ${escapeHtml(castText)}</div><span class="status">दृश्य-समय प्रतिशत सत्यापित नहीं</span></div></div><h3>शैली का प्रतिशत</h3><div class="note">इस फिल्म के पूरे दृश्य देखकर समय का सत्यापित विश्लेषण उपलब्ध नहीं है। इसलिए वास्तविक प्रतिशत अभी नहीं दिखाया जा सकता।</div>${['एक्शन','फाइटिंग','ड्रामा','रोमांस','कॉमेडी'].map(x=>`<div class="row"><span>${x}</span><b>डेटा उपलब्ध नहीं</b></div>`).join('')}<p class="small">डेटा स्रोत: <a href="https://www.wikidata.org/wiki/${id}" target="_blank" rel="noopener">Wikidata — ${id}</a></p>`;
+ $('result').classList.remove('hidden');$('message').textContent='फिल्म की उपलब्ध जानकारी दिखाई गई है।';$('message').className='muted';$('result').scrollIntoView({behavior:'smooth',block:'start'})
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('searchForm').addEventListener('submit',async ev=>{ev.preventDefault();const q=$('q').value.trim();if(!q)return;try{await searchMovie(q)}catch(e){$('message').textContent=(e.message||'खोज में समस्या आई। इंटरनेट कनेक्शन जाँचें।')+' सुझाव: पहले सिर्फ फिल्म का नाम लिखें, जैसे Agent।';$('message').className='error'}});
+</script>
+</body></html>
